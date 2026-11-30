@@ -102,6 +102,19 @@ CONST num ROS_MSG_TYPE_CONNECTION_INFO := 65008;
 CONST num ROS_MSG_TYPE_DJOINTS  := 65009;
 CONST num ROS_MSG_TYPE_DJOINTS_TRAJ_PT := 65010;
 
+! IO Message Type Codes (from industrial_io_client simple_message IO extensions,
+! see industrial_core/simple_message/messages/io_*_message.h)
+CONST num ROS_MSG_TYPE_IO_INFO  := 65200;  ! IO capability query
+CONST num ROS_MSG_TYPE_IO_READ  := 65201;  ! read digital/analog IO values
+CONST num ROS_MSG_TYPE_IO_WRITE := 65202;  ! write digital/analog IO values
+
+! IO type codes (from industrial_msgs/IOInfo / KAREL libio_pkt_t.kl io_* constants)
+CONST num ROS_IO_TYPE_ALL    := 0;  ! all IO types (group IO, not supported here)
+CONST num ROS_IO_TYPE_DIN    := 1;  ! digital input  -> RAPID signal "di<n>"
+CONST num ROS_IO_TYPE_DOUT   := 2;  ! digital output -> RAPID signal "do<n>"
+CONST num ROS_IO_TYPE_ANIN   := 3;  ! analog input   (not supported)
+CONST num ROS_IO_TYPE_ANOUT  := 4;  ! analog output  (not supported)
+
 ! "Special" Sequence Codes (from simple_message/joint_traj_pt.h)
 CONST num ROS_TRAJECTORY_START_DOWNLOAD := -1;
 CONST num ROS_TRAJECTORY_END := -3;

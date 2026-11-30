@@ -139,6 +139,34 @@ Refer to [Working With ROS-Industrial Robot Support Packages][] for information 
 
 Refer to the [tutorials][] for information on installation and configuration of the controller-specific software components.
 
+### RAPID servers and ports
+
+The RAPID code provides three independent server programs. Each listens on its own TCP port for connections from the corresponding ROS node:
+
+| RAPID module           | Port  | Purpose                                              |
+|------------------------|-------|------------------------------------------------------|
+| `ROS_motionServer.mod` | 11000 | trajectory streaming (motion task)                    |
+| `ROS_stateServer.mod`  | 11002 | joint state / robot status publishing                 |
+| `ROS_ioServer.mod`     | 11003 | IO read/write services (industrial_io_client)         |
+
+`ROS_ioServer.mod` implements the IO services of the [industrial_io_client][] simple_message extension (same protocol as the Fanuc KAREL driver in `industrial_io_client_fanuc`):
+
+- `IO_INFO` (65200): reports the supported IO types and index ranges
+- `IO_READ` (65201): reads digital inputs and outputs
+- `IO_WRITE` (65202): writes digital outputs
+
+Only digital IO is supported. Indices map to RAPID signal names by naming convention: index `n` of type `io_din` maps to signal `di<n>`, index `n` of type `io_dout` maps to signal `do<n>` (e.g. index 1 -> `di1`). Items referring to non-existent signals are answered with a per-item failure result. The advertised ranges can be adjusted via `num_di_signals` / `num_do_signals` at the top of the module.
+
+The IO server does not use the MIKADO connection-info handshake: the client can send IO requests immediately after connecting. Run `ROS_ioServer.mod` in a separate (non-motion) RAPID task, configured the same way as `ROS_stateServer.mod`.
+
+The ROS side can use the `industrial_io_node` from [industrial_io_client][] with `service_port` set to `11003`:
+
+```
+rosrun industrial_io_client industrial_io_node _robot_ip_address:=<robot_ip> _service_port:=11003
+```
+
+This exposes the `/industrial_io_info`, `/industrial_io_read` and `/industrial_io_write` services.
+
 
 ## Origin and history
 
@@ -164,6 +192,7 @@ References in issues and comments on commits in this repository from before the 
 [abb]: https://github.com/ros-industrial/abb
 [ros-industrial/abb#179]: https://github.com/ros-industrial/abb/issues/179
 [abb_robot_driver]: https://github.com/ros-industrial/abb_robot_driver
+[industrial_io_client]: https://github.com/ros-industrial/industrial_core/tree/melodic-devel/industrial_io_client
 [abb_libegm]: https://github.com/ros-industrial/abb_libegm
 [abb_librws]: https://github.com/ros-industrial/abb_librws
 [REP 3: Target Platforms]: https://ros.org/reps/rep-0003.html

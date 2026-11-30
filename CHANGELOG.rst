@@ -2,6 +2,12 @@
 Changelog for package abb_driver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Unreleased
+----------
+* Add ``ROS_ioServer.mod``: RAPID IO server implementing the industrial_io_client IO services
+  (``IO_INFO``/``IO_READ``/``IO_WRITE``, TCP port 11003) with digital IO support via the
+  ``di<n>``/``do<n>`` naming convention, wire-compatible with the Fanuc ``industrial_io_client_fanuc`` KAREL driver
+
 1.4.0 (2020-06-22)
 ------------------
 * First release of stand-alone ``abb_driver`` from new repository.
