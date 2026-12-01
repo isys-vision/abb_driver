@@ -33,6 +33,10 @@ LOCAL VAR num trajectory_size := 0;
 LOCAL VAR intnum intr_new_trajectory;
 LOCAL VAR jointtarget curr_jnt;
 
+! the joint offset data (ROS_use_joint_offsets, ROS_joint_offsets) is
+! configured in the shared sysmodule ROS_common.sys, so the state server
+! can apply the same offsets to the reported robot state
+
 PROC main()
     VAR num current_index;
     ! default speed, be careful when increasing this. By default, all movements use this fixed velocity.
@@ -41,6 +45,14 @@ PROC main()
     VAR bool skip_move;
     ! isDebug can be set to FALSE if less output should be printed to the TP
     isDebug := TRUE;
+
+    ! show configured joint offsets on the pendant for information
+    IF (ROS_use_joint_offsets) THEN
+        TPWrite "Joint offsets active [deg]: "
+            + ValToStr(ROS_joint_offsets{1}) + ", " + ValToStr(ROS_joint_offsets{2})
+            + ", " + ValToStr(ROS_joint_offsets{3}) + ", " + ValToStr(ROS_joint_offsets{4})
+            + ", " + ValToStr(ROS_joint_offsets{5}) + ", " + ValToStr(ROS_joint_offsets{6});
+    ENDIF
 
     ! set up interrupt to watch for new trajectory
     IDelete intr_new_trajectory;
@@ -88,7 +100,8 @@ PROC main()
                 ! Execute move command
                 IF (NOT skip_move) THEN
                     !MoveAbsJ target, move_speed, \T:=trajectory{current_index}.duration, stop_mode, tool0;
-                    MoveAbsJ traj_buffer{current_index}, move_speed, stop_mode, tool0;
+                    ! apply configured joint offsets (target - offset, see ROS_common.sys)
+                    MoveAbsJ apply_joint_offsets(traj_buffer{current_index}), move_speed, stop_mode, tool0;
                     !SpeedRefresh 30;
                 ENDIF
             ENDFOR
@@ -116,19 +129,47 @@ LOCAL PROC init_trajectory()
 ENDPROC
 
 LOCAL FUNC bool is_near(jointtarget target, num deg_tol, num mm_tol)
+    VAR jointtarget cmd_target;
+
+    ! compare against the offset-corrected (command space) target, so the first
+    ! trajectory point is only skipped when the robot already stands there
+    cmd_target := apply_joint_offsets(target);
     curr_jnt := CJointT();
 
     ! either an external axis is unconfigured/not present OR if it is, then it must be close enough
-    RETURN ( ABS(curr_jnt.robax.rax_1 - target.robax.rax_1) < deg_tol )
-       AND ( ABS(curr_jnt.robax.rax_2 - target.robax.rax_2) < deg_tol )
-       AND ( ABS(curr_jnt.robax.rax_3 - target.robax.rax_3) < deg_tol )
-       AND ( ABS(curr_jnt.robax.rax_4 - target.robax.rax_4) < deg_tol )
-       AND ( ABS(curr_jnt.robax.rax_5 - target.robax.rax_5) < deg_tol )
-       AND ( ABS(curr_jnt.robax.rax_6 - target.robax.rax_6) < deg_tol )
+    RETURN ( ABS(curr_jnt.robax.rax_1 - cmd_target.robax.rax_1) < deg_tol )
+       AND ( ABS(curr_jnt.robax.rax_2 - cmd_target.robax.rax_2) < deg_tol )
+       AND ( ABS(curr_jnt.robax.rax_3 - cmd_target.robax.rax_3) < deg_tol )
+       AND ( ABS(curr_jnt.robax.rax_4 - cmd_target.robax.rax_4) < deg_tol )
+       AND ( ABS(curr_jnt.robax.rax_5 - cmd_target.robax.rax_5) < deg_tol )
+       AND ( ABS(curr_jnt.robax.rax_6 - cmd_target.robax.rax_6) < deg_tol )
        AND ( (curr_jnt.extax.eax_a = 9E9) OR (ABS(curr_jnt.extax.eax_a - target.extax.eax_a) < mm_tol) )
        AND ( (curr_jnt.extax.eax_b = 9E9) OR (ABS(curr_jnt.extax.eax_b - target.extax.eax_b) < mm_tol) )
        AND ( (curr_jnt.extax.eax_c = 9E9) OR (ABS(curr_jnt.extax.eax_c - target.extax.eax_c) < mm_tol) )
        AND ( (curr_jnt.extax.eax_d = 9E9) OR (ABS(curr_jnt.extax.eax_d - target.extax.eax_d) < mm_tol) );
+ENDFUNC
+
+!------------------------------------------------------------------------------
+! Converts a trajectory point from the joint space ROS works in (true/model
+! joint values) into the values to command to the controller, by SUBTRACTING
+! the configured joint offsets (ROS_joint_offsets, see ROS_common.sys):
+!     commanded value = target value - offset
+! This mirrors the +offset correction of the reported state in ROS_stateServer,
+! so commanded targets and reported state always use the same joint space.
+!------------------------------------------------------------------------------
+LOCAL FUNC jointtarget apply_joint_offsets(jointtarget target)
+    VAR jointtarget cmd_target;
+
+    cmd_target := target;
+    IF (ROS_use_joint_offsets) THEN
+        cmd_target.robax.rax_1 := cmd_target.robax.rax_1 - ROS_joint_offsets{1};
+        cmd_target.robax.rax_2 := cmd_target.robax.rax_2 - ROS_joint_offsets{2};
+        cmd_target.robax.rax_3 := cmd_target.robax.rax_3 - ROS_joint_offsets{3};
+        cmd_target.robax.rax_4 := cmd_target.robax.rax_4 - ROS_joint_offsets{4};
+        cmd_target.robax.rax_5 := cmd_target.robax.rax_5 - ROS_joint_offsets{5};
+        cmd_target.robax.rax_6 := cmd_target.robax.rax_6 - ROS_joint_offsets{6};
+    ENDIF
+    RETURN cmd_target;
 ENDFUNC
 
 LOCAL PROC abort_trajectory()

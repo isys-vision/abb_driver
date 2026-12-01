@@ -121,7 +121,9 @@ LOCAL PROC send_joints()
     joints := CJointT();
 
     ! create message
-    joint_message.joints := joints.robax;
+    ! apply configured joint offsets (measured + offset, see ROS_common.sys) so
+    ! that ROS receives the joint states in the same joint space as its targets
+    joint_message.joints := apply_joint_offsets(joints.robax);
     IF(connection_info.num_eax_state>0) THEN
         joint_message.ext_axes := joints.extax;
     ENDIF
@@ -139,6 +141,29 @@ LOCAL PROC send_joints()
 ERROR
     RAISE;  ! raise errors to calling code
 ENDPROC
+
+!------------------------------------------------------------------------------
+! Adds the configured joint offsets (ROS_joint_offsets in ROS_common.sys) to
+! the measured joint values before reporting them to ROS:
+!     reported value = measured (encoder) value + offset
+! This mirrors the -offset correction of the commanded targets in ROS_motion,
+! so ROS receives the joint states in the same (true) joint space as the
+! trajectory targets it sends. Active only when ROS_use_joint_offsets is TRUE.
+!------------------------------------------------------------------------------
+LOCAL FUNC robjoint apply_joint_offsets(robjoint joints)
+    VAR robjoint corrected;
+
+    corrected := joints;
+    IF (ROS_use_joint_offsets) THEN
+        corrected.rax_1 := corrected.rax_1 + ROS_joint_offsets{1};
+        corrected.rax_2 := corrected.rax_2 + ROS_joint_offsets{2};
+        corrected.rax_3 := corrected.rax_3 + ROS_joint_offsets{3};
+        corrected.rax_4 := corrected.rax_4 + ROS_joint_offsets{4};
+        corrected.rax_5 := corrected.rax_5 + ROS_joint_offsets{5};
+        corrected.rax_6 := corrected.rax_6 + ROS_joint_offsets{6};
+    ENDIF
+    RETURN corrected;
+ENDFUNC
 
 ! signalExecutionError : System Output
 ! signalMotionPossible : System Output

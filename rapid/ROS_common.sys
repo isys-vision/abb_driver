@@ -49,4 +49,27 @@ PERS num traj_size_pers := 127;
 PERS bool robotAtGoal := FALSE;
 PERS bool isDebug := FALSE;
 
+!------------------------------------------------------------------------------
+! Joint offset compensation (e.g. optimized offsets from a hand-eye calibration)
+!
+! ROS_joint_offsets{1..6} holds the offset in DEGREES of robot axis 1..6, with
+! the convention (as usually reported by calibration tools):
+!     true joint value = measured (encoder) joint value + offset
+! Example: PERS num ROS_joint_offsets{6} := [0.15, -0.32, 0.08, 0, -0.21, 0.44];
+!
+! This sysmodule is loaded in all tasks, so the offsets are applied
+! consistently at both boundaries between ROS and the controller:
+!   - ROS_stateServer (feedback):   reported value = measured value + offset
+!   - ROS_motion (commanded moves): commanded value = target value - offset
+! Both corrections are only active while ROS_use_joint_offsets is TRUE.
+!
+! Both variables are PERS, so they survive restarts/power cycles and can be
+! viewed/edited online on the FlexPendant (Data editor) without reloading.
+! If the calibration tool reports the offsets with the opposite convention
+! (offset to be added to the COMMANDED values), enter the negated values here
+! and verify the result with a physical test.
+!------------------------------------------------------------------------------
+PERS bool ROS_use_joint_offsets := FALSE;
+PERS num ROS_joint_offsets{6} := [0, 0, 0, 0, 0, 0];
+
 ENDMODULE
